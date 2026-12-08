@@ -1,0 +1,45 @@
+name: resegmentation_subworkflow
+description: Compare and rank Cellpose (v3) segmentation models on tiles of an Element AVITI run
+keywords:
+  - segmentation
+  - cellpose
+  - model comparison
+  - aviti
+components:
+  - resegmentation
+input:
+  - ch_run_dir:
+      type: channel
+      description: "Channel of [ [meta], run_params, panel, run_manifest, [images] ] (RunParameters.json, Panel.json, RunManifest.json, staged images)"
+  - ch_models_dir:
+      type: channel
+      description: Value channel with the Cellpose models directory
+  - ch_custom_cpsam:
+      type: channel
+      description: Value channel with an optional custom Cellpose-SAM model (empty list if not provided)
+  - ch_custom_cp3_3ch:
+      type: channel
+      description: Value channel with an optional custom Cellpose v3 3-channel model (empty list if not provided)
+  - ch_custom_cp3_2ch:
+      type: channel
+      description: Value channel with an optional custom Cellpose v3 2-channel model (empty list if not provided)
+output:
+  - report:
+      type: channel
+      description: "Channel of [ [meta], {run_name}-segmentation-model-evaluation.html ]"
+  - suggested_manifest:
+      type: channel
+      description: "Channel of [ [meta], SuggestedModelManifest.csv ] (the run manifest as a cell screening manifest CSV with the suggested model as CellType)"
+  - per_tile_zip:
+      type: channel
+      description: "Channel of [ [meta], {run_name}_per_tile_outputs.zip ] (per-tile summary and each tile's files)"
+  - run_log:
+      type: channel
+      description: "Channel of [ [meta], run.log ]"
+  - versions:
+      type: channel
+      description: Channel of versions.yml
+authors:
+  - "@elembio"
+maintainers:
+  - "@elembio"

@@ -1,0 +1,71 @@
+name: resegmentation
+description: Compare and rank Cellpose (v3) segmentation models on tiles of an Element AVITI run
+keywords:
+  - segmentation
+  - cellpose
+  - model comparison
+  - aviti
+  - element biosciences
+tools:
+  - cellpose:
+      description: Generalist algorithm for cellular segmentation
+      homepage: https://github.com/MouseLand/cellpose
+      licence: ["BSD-3-Clause"]
+
+input:
+  - meta:
+      type: map
+      description: "Groovy map containing run metadata (e.g., `[id: run_id]`)"
+  - run_params:
+      type: file
+      description: The run's RunParameters.json, staged as `run/RunParameters.json`
+      pattern: "RunParameters.json"
+  - panel:
+      type: file
+      description: The run's Panel.json, staged as `run/Panel.json`
+      pattern: "Panel.json"
+  - run_manifest:
+      type: file
+      description: The run's RunManifest.json, staged as `run/RunManifest.json` (required; main.nf stops before launch if it is missing)
+      pattern: "RunManifest.json"
+  - images:
+      type: file
+      description: Projection TIFFs of the selected tiles, staged flat under `images/`; the script rebuilds `run/Projection/Well<loc>/` from them (tile id in the file name, well from RunParameters.json) and passes it as `--run_dir`
+      pattern: "CP*.tif*"
+  - models_dir:
+      type: directory
+      description: Folder containing the Cellpose model files (tissue/cell, _2ch/_3ch, and nuclear models)
+  - custom_cpsam:
+      type: file
+      description: Optional custom Cellpose-SAM model (empty list if not provided). Passed via `--custom_cpsam_path`.
+  - custom_cp3_3ch:
+      type: file
+      description: Optional custom Cellpose v3 3-channel model (empty list if not provided). Passed via `--custom_cp3_3ch_path`.
+  - custom_cp3_2ch:
+      type: file
+      description: Optional custom Cellpose v3 2-channel model (empty list if not provided). Passed via `--custom_cp3_2ch_path`.
+
+output:
+  - report:
+      type: file
+      description: Self-contained HTML report with the suggested model per well
+      pattern: "out/*/*-segmentation-model-evaluation.html"
+  - suggested_manifest:
+      type: file
+      description: The run's RunManifest.json as a cell screening run manifest CSV ([Wells] and [RunValues]) with CellType replaced by the suggested model. Required output, written from the staged RunManifest.json
+      pattern: "out/*/SuggestedModelManifest.csv"
+  - per_tile_zip:
+      type: file
+      description: Per-tile detail (per_tile_summary.csv plus each tile's ranking CSV, saved window and comparison picture)
+      pattern: "out/*/*_per_tile_outputs.zip"
+  - versions:
+      type: file
+      description: File containing software versions
+      pattern: "versions.yml"
+  - run_log:
+      type: file
+      description: Combined stdout/stderr of the run
+      pattern: "run.log"
+
+authors:
+  - "@elembio"

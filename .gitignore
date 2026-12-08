@@ -1,0 +1,13 @@
+.nextflow*
+work/
+data/
+results/
+.DS_Store
+testing/
+testing*
+*.pyc
+preview/
+.nf-test
+docker/certs/*.crt
+docker/certs/*.pem
+cellpose_models/

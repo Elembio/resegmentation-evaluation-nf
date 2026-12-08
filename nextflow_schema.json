@@ -1,0 +1,394 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Elembio/resegmentation-evaluation-nf/main/nextflow_schema.json",
+  "title": "elembio/resegmentation pipeline parameters",
+  "description": "Compare and rank Cellpose segmentation models on AVITI run tiles",
+  "type": "object",
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "fa_icon": "fas fa-terminal",
+      "description": "Define where the pipeline should find input data and save output data.",
+      "required": [
+        "run_dir",
+        "models_dir"
+      ],
+      "properties": {
+        "run_dir": {
+          "type": "string",
+          "description": "Path to the AVITI run folder (RunParameters.json, Panel.json, Projection/Well<loc>/). Mounted read-only into the container."
+        },
+        "models_dir": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "Folder containing the Cellpose model files (tissue/cell _2ch/_3ch models and the nuclear models)."
+        },
+        "wells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional. Well locations to evaluate (e.g. A1, B2); applied before tile selection. Default: every well. On the command line pass a comma-separated string."
+        },
+        "tile_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional. Tile ids (e.g. L1R11C09S1), or ALL (every tile of the selected wells; slow), RANDOM (one random complete tile per well, or per tissue section on tissue runs), or SINGLE_TILE (one random complete tile in total). Default: 8 random tiles per selected well (cell runs) or tissue section (tissue runs), or all of a group's tiles when it has fewer. On the command line pass a comma-separated string."
+        },
+        "outdir": {
+          "type": "string",
+          "format": "directory-path",
+          "description": "The output directory where the results will be saved.",
+          "fa_icon": "fas fa-folder-open",
+          "default": "./results"
+        },
+        "id": {
+          "type": "string",
+          "hidden": true,
+          "description": "Optional run identifier used as the task tag. Defaults to the last path segment of run_dir."
+        }
+      }
+    },
+    "evaluation_options": {
+      "title": "Evaluation options",
+      "type": "object",
+      "description": "Options passed to evaluate_segmentation_models.py. Defaults mirror the original script.",
+      "properties": {
+        "reseg_random_seed": {
+          "type": "integer",
+          "description": "Seed for tile_names RANDOM / SINGLE_TILE so the same tiles are picked every run."
+        },
+        "reseg_crop_mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "crop"
+          ],
+          "default": "full",
+          "description": "'full' analyzes whole tiles; 'crop' analyzes a center crop for a faster pass."
+        },
+        "reseg_crop_size": {
+          "type": "integer",
+          "default": 1024,
+          "description": "Square crop size in pixels (only used with reseg_crop_mode crop)."
+        },
+        "reseg_region_size": {
+          "type": "integer",
+          "description": "Region size for cell-run normalization (script default 1824). Only changeable together with a custom model."
+        },
+        "reseg_nuclear_outlines": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also draw nuclear outlines (cyan) on overlays and comparison grids."
+        },
+        "reseg_skip_2ch": {
+          "type": "boolean",
+          "default": false,
+          "description": "On 3-channel runs, skip the extra 2-channel version of every model (about half the run time)."
+        },
+        "reseg_skip_transcripts": {
+          "type": "boolean",
+          "default": false,
+          "description": "Do not read the per-tile transcript parquet files; skips the on-target-transcripts-in-cell metric and ranking criterion."
+        },
+        "reseg_skip_cpsam": {
+          "type": "boolean",
+          "default": false,
+          "description": "Leave Cellpose-SAM (cpsam_v2) out of the comparison. It is otherwise added whenever the cpsam_v2 file is in models_dir."
+        },
+        "reseg_gpu": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "true",
+            "false"
+          ],
+          "default": "auto",
+          "description": "Whether Cellpose uses the GPU (auto = use CUDA if available). 'false' also stops the docker profile from requesting a GPU."
+        },
+        "reseg_args": {
+          "type": "string",
+          "hidden": true,
+          "description": "Extra raw CLI arguments appended to evaluate_segmentation_models.py."
+        }
+      }
+    },
+    "models": {
+      "title": "Models",
+      "type": "object",
+      "description": "Select the models to run. If left empty, every available model is run; if one or more are selected, only those are run. Custom models are always included.",
+      "properties": {
+        "reseg_run_type": {
+          "type": "string",
+          "enum": [
+            "cells",
+            "tissue"
+          ],
+          "description": "Type of the run. Limits the Models dropdown to the models of that type (cells or tissue). It must match the run's own type (from its RunParameters.json)."
+        },
+        "reseg_models": {
+          "type": "array",
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "enum": [
+              "HELA",
+              "HCT116",
+              "HEK293",
+              "HEPG2",
+              "HUVEC",
+              "JURKAT",
+              "MCF7",
+              "PC3",
+              "SHSY5Y",
+              "PBMC",
+              "IPSCWT",
+              "FIBROBLAST",
+              "BREAST",
+              "COLON",
+              "LUNG",
+              "PANCREAS",
+              "LIVER",
+              "Other",
+              "CPSAM"
+            ]
+          },
+          "description": "Select the models to run. If left empty, every available model is run; if one or more are selected, only those are run. Custom models are always included."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reseg_run_type": {
+                "const": "cells"
+              }
+            },
+            "required": [
+              "reseg_run_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reseg_models": {
+                "items": {
+                  "enum": [
+                    "HELA",
+                    "HCT116",
+                    "HEK293",
+                    "HEPG2",
+                    "HUVEC",
+                    "JURKAT",
+                    "MCF7",
+                    "PC3",
+                    "SHSY5Y",
+                    "PBMC",
+                    "IPSCWT",
+                    "FIBROBLAST",
+                    "Other",
+                    "CPSAM"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reseg_run_type": {
+                "const": "tissue"
+              }
+            },
+            "required": [
+              "reseg_run_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reseg_models": {
+                "items": {
+                  "enum": [
+                    "BREAST",
+                    "COLON",
+                    "LUNG",
+                    "PANCREAS",
+                    "LIVER",
+                    "Other",
+                    "CPSAM"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "diameter_other": {
+      "title": "Diameter: Other",
+      "type": "object",
+      "description": "Extra diameters for the Other model only. When analyzing Other models, you can add a custom diameter (e.g. 40, 70). This cannot be done for other specific type models, and not for custom models (set those in their own Custom model fields).",
+      "properties": {
+        "reseg_diameter": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "default": [],
+          "description": "Diameters (pixels) to also evaluate the Other model at, e.g. 40, 70. Each adds an extra row next to the Other model's auto-diameter row. Only the Other model can be given a diameter here; a custom model's diameter is set in its own Custom model field."
+        },
+        "reseg_diameter_channels": {
+          "type": "string",
+          "enum": [
+            "2ch",
+            "3ch"
+          ],
+          "description": "Channel version of the Other model the diameters apply to: 2ch or 3ch. Leave empty to apply them to every channel version of the Other model in the run."
+        }
+      }
+    },
+    "custom_model": {
+      "title": "Custom model",
+      "type": "object",
+      "description": "Add up to three independent custom models to the comparison: one CPSAM, one CP3 (3ch) and one CP3 (2ch). Each has a model file, an optional name and an optional diameter. The model type is always detected automatically.",
+      "properties": {
+        "reseg_custom_cpsam_path": {
+          "type": "string",
+          "format": "file-path",
+          "description": "Custom CPSAM (Cellpose-SAM) model file to add to the comparison. Runs on the run's own channels. The model type is detected automatically."
+        },
+        "reseg_custom_cpsam_name": {
+          "type": "string",
+          "description": "Optional name of the CPSAM (Cellpose-SAM) model in the report. If left empty, the name of the uploaded file is used. Must be unique."
+        },
+        "reseg_custom_cpsam_diameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Optional diameter (pixels) to also evaluate the CPSAM (Cellpose-SAM) model at, as an extra row next to its auto-diameter row. Not available for Cellpose-SAM models, which ignore the diameter."
+        },
+        "reseg_custom_cp3_3ch_path": {
+          "type": "string",
+          "format": "file-path",
+          "description": "Custom CP3 (3ch) model file to add to the comparison. Cellpose v3 model for 3-channel runs. The model type is detected automatically."
+        },
+        "reseg_custom_cp3_3ch_name": {
+          "type": "string",
+          "description": "Optional name of the CP3 (3ch) model in the report. If left empty, the name of the uploaded file is used. Must be unique."
+        },
+        "reseg_custom_cp3_3ch_diameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Optional diameter (pixels) to also evaluate the CP3 (3ch) model at, as an extra row next to its auto-diameter row."
+        },
+        "reseg_custom_cp3_2ch_path": {
+          "type": "string",
+          "format": "file-path",
+          "description": "Custom CP3 (2ch) model file to add to the comparison. Cellpose v3 model for the 2-channel comparison (or a 2-channel run). The model type is detected automatically."
+        },
+        "reseg_custom_cp3_2ch_name": {
+          "type": "string",
+          "description": "Optional name of the CP3 (2ch) model in the report. If left empty, the name of the uploaded file is used. Must be unique."
+        },
+        "reseg_custom_cp3_2ch_diameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Optional diameter (pixels) to also evaluate the CP3 (2ch) model at, as an extra row next to its auto-diameter row."
+        }
+      }
+    },
+    "container_options": {
+      "title": "Container options",
+      "type": "object",
+      "properties": {
+        "reseg_container_url": {
+          "type": "string",
+          "default": "resegmentation-nf",
+          "description": "Container image repository."
+        },
+        "reseg_container_tag": {
+          "type": "string",
+          "default": "0.2.0",
+          "description": "Container image tag."
+        }
+      }
+    },
+    "max_job_request_options": {
+      "title": "Max job request options",
+      "type": "object",
+      "fa_icon": "fab fa-acquisitions-incorporated",
+      "description": "Set the top limit for requested resources for any single job.",
+      "properties": {
+        "max_cpus": {
+          "type": "integer",
+          "default": 16,
+          "description": "Maximum number of CPUs that can be requested for any single job."
+        },
+        "max_memory": {
+          "type": "string",
+          "default": "64.GB",
+          "description": "Maximum amount of memory that can be requested for any single job."
+        },
+        "max_time": {
+          "type": "string",
+          "default": "36.h",
+          "description": "Maximum amount of time that can be requested for any single job."
+        }
+      }
+    },
+    "institutional_config_options": {
+      "title": "Institutional config options",
+      "type": "object",
+      "description": "Where to load Elembio/configs profiles (e.g. ElembioCloud) from.",
+      "properties": {
+        "custom_config_version": {
+          "type": "string",
+          "default": "main",
+          "description": "Git branch, tag or commit of Elembio/configs to load.",
+          "hidden": true
+        },
+        "custom_config_pipeline": {
+          "type": "boolean",
+          "default": true,
+          "description": "Also load pipeline/resegmentation_nf.config from custom_config_base. Set false for an Elembio/configs ref that does not have it.",
+          "hidden": true
+        },
+        "custom_config_base": {
+          "type": "string",
+          "description": "Base location of Elembio/configs. Defaults to the GitHub raw URL for custom_config_version.",
+          "hidden": true
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/$defs/input_output_options"
+    },
+    {
+      "$ref": "#/$defs/evaluation_options"
+    },
+    {
+      "$ref": "#/$defs/models"
+    },
+    {
+      "$ref": "#/$defs/diameter_other"
+    },
+    {
+      "$ref": "#/$defs/custom_model"
+    },
+    {
+      "$ref": "#/$defs/container_options"
+    },
+    {
+      "$ref": "#/$defs/max_job_request_options"
+    },
+    {
+      "$ref": "#/$defs/institutional_config_options"
+    }
+  ]
+}
